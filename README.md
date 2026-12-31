@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Dev-Doni/MacStats/releases"><img src="https://img.shields.io/badge/Version-1.0%20alpha-9b7df2" alt="Version 1.0 alpha"></a>
+  <a href="https://github.com/Dev-Doni/MacStats/releases"><img src="https://img.shields.io/badge/Version-1.1%20alpha-9b7df2" alt="Version 1.1 alpha"></a>
   <img src="https://img.shields.io/badge/macOS-26%2B-57a8f7" alt="macOS 26 oder neuer">
   <img src="https://img.shields.io/badge/Swift-nativ-ff9e45" alt="Nativ in Swift">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-4fbf75" alt="MIT-Lizenz"></a>
@@ -15,15 +15,17 @@
 
 Die Notch von deinem MacBook hängt den ganzen Tag nur rum. **MacStats** gibt ihr endlich was zu tun: Es macht sie links und rechts breiter und zeigt dort live, wie es deinem Mac geht. Dabei helfen kleine Figuren, die schlafen, wenn nichts los ist, und schwitzen, wenn dein Mac schuftet.
 
-<p align="center"><img src="docs/notch-standard.png" alt="Erweiterte Notch mit CPU, GPU, RAM und Speicherdruck" width="760"></p>
+<p align="center"><img src="docs/film.gif" alt="Notchi meldet sich beim Laden und bei Hitze, klappt die Details auf und schaut dem Mauszeiger nach" width="640"></p>
 
 ## Was Notchi alles kann
 
 - **Neun Werte live:** CPU, GPU, RAM, Speicherdruck, Temperatur, Lüfter, Netzwerk, Festplatte und Batterie.
 - **Alles an seinem Platz:** Du ziehst jeden Wert nach links, nach rechts oder blendest ihn aus.
 - **Vier Darstellungen:** Zahl, Ring, Balken oder Verlauf, für jeden Wert einzeln.
-- **Details auf Klick:** Ein Klick auf die Notch klappt Karten mit Verlauf auf.
-- **Sparsam:** Beim Testen auf einem M2 Max brauchte MacStats im Leerlauf rund 0,5 % CPU.
+- **Meldet sich von selbst:** Steckst du das Netzteil ein, zeigt die Notch kurz den Ladestand. Sie sagt auch Bescheid, wenn die Batterie schwach, der Speicher knapp, die Festplatte fast voll oder der Mac zu heiß wird.
+- **Details auf Klick:** Ein Klick auf die Notch klappt Karten mit Verlauf auf. Dazu siehst du, welche Apps gerade am meisten Prozessor und Speicher brauchen.
+- **Neugierig:** Die Figuren schauen deinem Mauszeiger nach.
+- **Sparsam:** Beim Testen auf einem M2 Max brauchte MacStats im Leerlauf rund 0,5 % CPU. Ist die Notch nicht zu sehen, misst es gar nicht.
 
 <p align="center"><img src="docs/notch-offen.png" alt="Aufgeklappte Ansicht mit Details" width="760"></p>
 
@@ -39,7 +41,7 @@ Mit Tierchen sieht das dann so aus:
 
 ## Installieren
 
-1. Lade `MacStats-1.0-alpha.zip` von der [Release-Seite](https://github.com/Dev-Doni/MacStats/releases) und entpacke es.
+1. Lade `MacStats-1.1-alpha.zip` von der [Release-Seite](https://github.com/Dev-Doni/MacStats/releases) und entpacke es.
 2. Zieh `MacStats.app` in den Ordner „Programme“ und öffne die App.
 3. macOS blockiert sie beim ersten Mal, weil sie nicht von Apple beglaubigt ist. Geh dann in den Systemeinstellungen auf **Datenschutz & Sicherheit** und klick auf **Dennoch öffnen**.
 
@@ -57,7 +59,7 @@ cd MacStats
 zsh bauen.sh
 ```
 
-Die fertige App liegt danach in `Fertig/MacStats.app`. Du kannst auch `MacStats.xcodeproj` in Xcode öffnen.
+Die fertige App liegt danach in `Fertig/MacStats.app`. Mit `zsh bauen.sh <Ordner>` landet sie woanders. Du kannst auch `MacStats.xcodeproj` in Xcode öffnen.
 
 <details>
 <summary>Wo finde ich was im Code?</summary>
@@ -71,7 +73,11 @@ Die fertige App liegt danach in `Fertig/MacStats.app`. Du kannst auch `MacStats.
 | `MacStats/Bridge` | Temperatur und Lüfter (C) |
 | `Entwuerfe` | Icon-Ideen, die noch nicht in der App sind |
 
-Der Debug-Build zeichnet mit `MacStats --bilder <Ordner>` alle Vorschaubilder und prüft mit `MacStats --klicktest` das Auf- und Zuklappen.
+Der Debug-Build hat eigene Einstellungen und kommt deiner richtigen App nicht in die Quere. Er kann außerdem:
+
+- `MacStats --bilder <Ordner>` zeichnet alle Vorschaubilder und den kleinen Film.
+- `MacStats --selbsttest` prüft Einstellungen, Messwerte und Meldungen.
+- `MacStats --klicktest` prüft das Auf- und Zuklappen.
 
 </details>
 
@@ -81,6 +87,7 @@ Der Debug-Build zeichnet mit `MacStats --bilder <Ordner>` alle Vorschaubilder un
 - Die Oberfläche gibt es bisher nur auf Deutsch.
 - Die breitere Notch verdeckt ein Stück Menüleiste. Mit „Menüleiste freigeben“ in den Einstellungen zieht sie sich ein, sobald du mit der Maus hinfährst.
 - Temperatur und Lüfter kommen aus nicht öffentlichen Apple-Schnittstellen und können nach einem macOS-Update ausfallen.
+- Bei den größten Verbrauchern stehen Systemdienste und Programme anderer Benutzer gesammelt unter „macOS“.
 - MacStats sendet keine Daten ins Internet.
 
 ## Mitmachen

@@ -8,21 +8,23 @@
 
 The notch on your MacBook just hangs around all day. **MacStats** finally gives it a job: it widens the notch to the left and right and shows live how your Mac is doing. Little characters help out. They sleep when nothing is going on and sweat when your Mac works hard.
 
-<p align="center"><img src="docs/notch-standard.png" alt="Extended notch with CPU, GPU, RAM and memory pressure" width="760"></p>
+<p align="center"><img src="docs/film.gif" alt="Notchi speaks up when charging or hot, opens the details and watches the pointer" width="640"></p>
 
 ## Features
 
 - **Nine live values:** CPU, GPU, RAM, memory pressure, temperature, fans, network, disk and battery.
 - **Your layout:** drag each value to the left, to the right, or hide it.
 - **Four styles:** number, ring, bar or graph, set per value.
-- **Details on click:** click the notch to open cards with history.
+- **Speaks up on its own:** plug in your charger and the notch briefly shows the battery level. It also tells you when the battery, memory or disk space runs low or your Mac gets too hot.
+- **Details on click:** click the notch to open cards with history and see which apps use the most CPU and memory.
+- **Curious:** the characters follow your pointer with their eyes.
 - **Hand-drawn icons:** three matching characters per value, plus animals, SF Symbols, emoji and your own images.
 
 <p align="center"><img src="docs/icons.png" alt="All MacStats characters" width="700"></p>
 
 ## Install
 
-1. Download `MacStats-1.0-alpha.zip` from the [releases page](https://github.com/Dev-Doni/MacStats/releases) and unzip it.
+1. Download `MacStats-1.1-alpha.zip` from the [releases page](https://github.com/Dev-Doni/MacStats/releases) and unzip it.
 2. Move `MacStats.app` to Applications and open it.
 3. macOS blocks it the first time because it is not notarized by Apple. Go to **System Settings > Privacy & Security** and click **Open Anyway**.
 
