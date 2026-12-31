@@ -16,7 +16,7 @@ extension FigurePainter {
     func mini(_ x: Double, _ y: Double, _ size: Double, spread: Double = 3.4, ink: Color = Self.ink, cheeks: UInt32? = 0xFF7F96, mouth: Bool = true) {
         var g = c
         g.translateBy(x: x, y: y); g.scaleBy(x: size, y: size)
-        FigurePainter(c: g, mood: mood, level: level, blink: blink).face(0, 0, spread: spread, ink: ink, cheeks: cheeks, mouth: mouth)
+        FigurePainter(c: g, mood: mood, level: level, blink: blink, look: look).face(0, 0, spread: spread, ink: ink, cheeks: cheeks, mouth: mouth)
     }
     func label(_ text: String, _ x: Double, _ y: Double, _ size: Double, _ color: UInt32 = 0xFFFFFF) {
         c.draw(Text(text).font(.system(size: size, weight: .black, design: .rounded)).foregroundStyle(rgb(color)), at: pt(x, y))
@@ -101,7 +101,7 @@ extension FigurePainter {
                 f.fill(f.oval(x, 11.2, 4.7, 4.7), 0x2E2350)
                 f.blades(x, 11.2, 4.2, 5, 0x8E78D8, 0x6A54BC)
                 if f.mood == .asleep || f.mood == .stressed { f.fill(f.oval(x, 11.2, 2.7, 2.7), 0xFFFFFF) } else {
-                    f.fill(f.oval(x, 11.2, 2.7, 2.7), 0xFFFFFF); f.c.fill(f.oval(x, 11.4, 1.6, 1.7), with: .color(Self.ink)); f.fill(f.oval(x + 0.6, 10.6, 0.6, 0.6), 0xFFFFFF)
+                    f.fill(f.oval(x, 11.2, 2.7, 2.7), 0xFFFFFF); f.c.fill(f.oval(x + f.look.dx * 0.9, 11.4 + f.look.dy * 0.8, 1.6, 1.7), with: .color(Self.ink)); f.fill(f.oval(x + 0.6 + f.look.dx * 0.9, 10.6 + f.look.dy * 0.8, 0.6, 0.6), 0xFFFFFF)
                 }
             }
             if f.mood == .asleep || f.mood == .stressed { f.mini(12.8, 11.2, 1, spread: 5, cheeks: nil, mouth: false) }
@@ -200,18 +200,18 @@ extension FigurePainter {
         .caseFan: { f in
             f.fill(f.box(0.8, 0.8, 22.4, 22.4, 4.6), 0x7ED4F7, 0x3B9AD6)
             f.fill(f.oval(12, 12, 10, 10), 0x173A5C)
-            f.blades(12, 12, 9.6, 6, 0xE4F7FF, 0xA3DBF7, turn: 40 * f.level)
+            f.blades(12, 12, 9.6, 6, 0xE4F7FF, 0xA3DBF7, turn: 40 * f.level + f.turn)
             f.fill(f.oval(12, 12, 5.6, 5.6), 0xFFFFFF, 0xDCEBF6)
             for x in [3.0, 21] { for y in [3.0, 21] { f.fill(f.oval(x, y, 0.9, 0.9), 0x1F5F8E) } }
             f.mini(12, 11.4, 0.78, spread: 2.9); f.drop(21, 4)
         },
         .propeller: { f in
-            f.blades(12, 12, 12.6, 4, 0xA5E8FF, 0x4DB4EE, turn: 40 * f.level)
+            f.blades(12, 12, 12.6, 4, 0xA5E8FF, 0x4DB4EE, turn: 40 * f.level + f.turn)
             f.fill(f.oval(12, 12, 6, 6), 0xFFFFFF, 0xD5E8F5); f.mini(12, 11.2, 0.85, spread: 2.9); f.drop(21, 4)
         },
         .deskFan: { f in
             f.fill(f.box(10.4, 17, 3.2, 5, 0.6), 0x8D98AE); f.fill(f.box(5.8, 21, 12.4, 2.8, 1.4), 0x6FC3F2, 0x3B9AD6)
-            f.fill(f.oval(12, 9.6, 9.4, 9.4), 0x1E4467); f.blades(12, 9.6, 8.6, 5, 0xD6F2FF, 0x86CDF2, turn: 40 * f.level)
+            f.fill(f.oval(12, 9.6, 9.4, 9.4), 0x1E4467); f.blades(12, 9.6, 8.6, 5, 0xD6F2FF, 0x86CDF2, turn: 40 * f.level + f.turn)
             f.c.stroke(f.oval(12, 9.6, 9, 9), with: .color(rgb(0x7FD0F7)), lineWidth: 1.5)
             f.fill(f.oval(12, 9.6, 5, 5), 0xFFFFFF, 0xDCEBF6); f.mini(12, 9, 0.7, spread: 2.9); f.drop(21.4, 3.6)
         },

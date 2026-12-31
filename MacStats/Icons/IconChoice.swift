@@ -42,13 +42,16 @@ enum IconSet: String, CaseIterable, Identifiable {
         }
     }
 
-    static let symbols = [
-        "cpu", "memorychip", "display", "laptopcomputer", "gauge.with.dots.needle.50percent", "thermometer.medium",
-        "fan", "network", "wifi", "internaldrive", "battery.75percent", "bolt.fill",
-        "flame.fill", "snowflake", "leaf.fill", "drop.fill", "wind", "cloud.fill",
-        "sparkles", "star.fill", "heart.fill", "moon.fill", "sun.max.fill", "pawprint.fill",
-        "hare.fill", "tortoise.fill", "bird.fill", "fish.fill", "ladybug.fill", "gamecontroller.fill",
+    /// Alle wählbaren Apple-Symbole mit einem Namen, den man auch vorlesen kann.
+    static let symbolNames: KeyValuePairs = [
+        "cpu": "Prozessor", "memorychip": "Speicherchip", "display": "Bildschirm", "laptopcomputer": "MacBook",
+        "gauge.with.dots.needle.50percent": "Anzeige", "thermometer.medium": "Thermometer",
+        "fan": "Lüfter", "network": "Netzwerk", "wifi": "WLAN", "internaldrive": "Laufwerk", "battery.75percent": "Batterie", "bolt.fill": "Blitz",
+        "flame.fill": "Flamme", "snowflake": "Schneeflocke", "leaf.fill": "Blatt", "drop.fill": "Tropfen", "wind": "Wind", "cloud.fill": "Wolke",
+        "sparkles": "Funkeln", "star.fill": "Stern", "heart.fill": "Herz", "moon.fill": "Mond", "sun.max.fill": "Sonne", "pawprint.fill": "Pfote",
+        "hare.fill": "Hase", "tortoise.fill": "Schildkröte", "bird.fill": "Vogel", "fish.fill": "Fisch", "ladybug.fill": "Marienkäfer", "gamecontroller.fill": "Controller",
     ]
+    static let symbols = symbolNames.map(\.key)
 }
 
 /// Eigene Bilder, die in den Programmdaten abgelegt werden.
@@ -88,8 +91,61 @@ enum CustomIcons {
         return name
     }
 
+    /// Legt das Bild in den Papierkorb, damit es sich zurückholen lässt.
+    static func remove(_ name: String) {
+        cache[name] = nil
+        try? FileManager.default.trashItem(at: folder.appending(path: name), resultingItemURL: nil)
+    }
+
     static var all: [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".png") }.sorted()
+    }
+}
+
+extension EnvironmentValues {
+    /// Wo der Mauszeiger gerade ist, damit die Figuren hinschauen können. Nil, wenn er woanders unterwegs ist.
+    @Entry var gaze: CGPoint? = nil
+}
+
+/// Eine Figur, die dem Mauszeiger nachschaut.
+private struct WatchingFigure: View {
+    var figure: Figure
+    var mood: Mood
+    var level: Double
+    var blink: Bool
+    var spinning: Bool
+    @Environment(\.gaze) private var gaze
+    @State private var center = CGPoint.zero
+
+    var body: some View {
+        Group {
+            if spinning {
+                TimelineView(.animation(minimumInterval: 1 / 30)) { time in
+                    let turns = time.date.timeIntervalSinceReferenceDate * (0.35 + level)
+                    figure(turn: turns.truncatingRemainder(dividingBy: 1) * 360)
+                }
+            } else {
+                figure(turn: 0)
+            }
+        }
+        .animation(.smooth(duration: 0.2), value: look)
+        .onGeometryChange(for: CGPoint.self) { proxy in
+            let frame = proxy.frame(in: .global)
+            return CGPoint(x: frame.midX.rounded(), y: frame.midY.rounded())
+        } action: { center = $0 }
+    }
+
+    private func figure(turn: Double) -> FigureView {
+        FigureView(figure: figure, mood: mood, level: level, blink: blink, look: look, turn: turn)
+    }
+
+    /// In groben Schritten, damit nicht jede kleine Mausbewegung alles neu zeichnet.
+    private var look: CGVector {
+        guard let gaze else { return .zero }
+        let dx = gaze.x - center.x, dy = gaze.y - center.y
+        let distance = max(hypot(dx, dy), 1), strength = min(distance / 40, 1)
+        func step(_ v: CGFloat) -> CGFloat { (v / distance * strength * 4).rounded() / 4 }
+        return CGVector(dx: step(dx), dy: step(dy))
     }
 }
 
@@ -100,12 +156,15 @@ struct IconView: View {
     var level: Double = 0.6
     var blink = false
     var tint: Color = .white
+    /// Dreht die Lüfterblätter. Nur dort benutzen, wo es kurz zu sehen ist.
+    var spinning = false
 
     var body: some View {
         Group {
             switch choice {
             case .figure(let figure):
-                FigureView(figure: figure, mood: mood, level: level, blink: blink)
+                WatchingFigure(figure: figure, mood: mood, level: figure.showsLevel ? level : 0, blink: blink,
+                               spinning: spinning && figure.hasBlades)
             case .symbol(let name):
                 Image(systemName: name)
                     .font(.system(size: size * 0.74, weight: .semibold))

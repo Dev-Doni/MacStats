@@ -7,8 +7,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let stats = StatsStore()
     private var notch: NotchController?
     private var window: NSWindow?
+    private var power: PowerMonitor?
+    private var rules = MomentRules()
+    private var screenAsleep = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Zwei Versionen gleichzeitig würden zwei Notches übereinander zeichnen. Die neue löst die alte ab.
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "") where other != .current {
+            other.terminate()
+        }
         NSApp.setActivationPolicy(.accessory)
         NSApp.mainMenu = makeMenu()
         let notch = NotchController(stats: stats, preferences: preferences) { [weak self] in self?.showSettings() }
@@ -19,23 +26,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if window?.isVisible == true { return Set(Metric.allCases) }
             return Set(preferences.shown.isEmpty ? [.cpu, .gpu, .ram, .pressure] : preferences.shown)
         }
+        stats.watched = { [weak self] in self?.preferences.settings.alertMoments == true ? [.pressure, .temperature, .disk] : [] }
+        stats.wantsApps = { [weak self] in self?.notch?.model.expanded == true && self?.preferences.settings.showTopApps == true }
+        stats.updated = { [weak self] in self?.lookForTrouble($0) }
+        notch.visibilityChanged = { [weak self] in self?.updateSampling() }
         notch.attach()
+        power = PowerMonitor { [weak self] in self?.powerChanged($0) }
         #if DEBUG
         if CommandLine.arguments.contains("--klicktest") { notch.clickTest() }
         #endif
-        stats.start(every: preferences.settings.interval)
+        updateSampling()
         observeInterval()
 
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stats.stop() }
+            MainActor.assumeIsolated { self?.screenAsleep = true; self?.updateSampling() }
         }
         workspace.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.stats.start(every: self.preferences.settings.interval)
-                self.notch?.attach()
-            }
+            MainActor.assumeIsolated { self?.screenAsleep = false; self?.notch?.attach() }
+        }
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateSampling() }
         }
 
         if !UserDefaults.standard.bool(forKey: "welcomed") || NotchController.notchScreen == nil {
@@ -49,17 +60,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
-    private func observeInterval() {
-        let current = withObservationTracking { preferences.settings.interval } onChange: { [weak self] in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.intervalMayHaveChanged() } }
+    // MARK: Messen, aber nur wenn es jemand sieht
+
+    private var currentInterval = 0.0
+
+    private func updateSampling() {
+        let needed = window != nil || (!screenAsleep && notch?.isVisible == true)
+        guard needed else {
+            stats.stop()
+            return
         }
-        lastInterval = current
+        // Im Stromsparmodus genügt es seltener.
+        let interval = max(preferences.settings.interval, ProcessInfo.processInfo.isLowPowerModeEnabled ? 5 : 0)
+        guard !stats.running || interval != currentInterval else { return }
+        currentInterval = interval
+        stats.start(every: interval)
     }
-    private var lastInterval = 0.0
-    private func intervalMayHaveChanged() {
-        let old = lastInterval
-        observeInterval()
-        if old != lastInterval { stats.start(every: lastInterval) }
+
+    private func observeInterval() {
+        withObservationTracking { _ = preferences.settings.interval } onChange: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.updateSampling(); self?.observeInterval() } }
+        }
+    }
+
+    // MARK: Notchi meldet sich
+
+    private func powerChanged(_ state: PowerState) {
+        guard let moment = rules.next(state) else { return }
+        guard moment.isAlert ? preferences.settings.alertMoments : preferences.settings.powerMoments else { return }
+        // Ob wirklich geladen wird, weiß macOS erst einen Augenblick nach dem Einstecken.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            MainActor.assumeIsolated { self?.notch?.present(.power(PowerState.current() ?? state, moment.kind)) }
+        }
+    }
+
+    private func lookForTrouble(_ readings: [Metric: Reading]) {
+        guard preferences.settings.alertMoments,
+              let moment = rules.next(readings, now: ProcessInfo.processInfo.systemUptime) else { return }
+        notch?.present(moment)
+    }
+
+    /// Zum Ausprobieren aus den Einstellungen: einmal Laden, dann eine Warnung.
+    private func showExamples() {
+        let share = PowerState.current()?.share ?? 0.8
+        notch?.present(Moment(kind: .plugged, value: "\(SystemSampler.percent(share)) %", level: share, charging: true))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.4) { [weak self] in
+            MainActor.assumeIsolated { self?.notch?.present(Moment(kind: .heat, value: "97°", level: 0.9)) }
+        }
     }
 
     @objc func showSettings() {
@@ -69,7 +116,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.title = "MacStats"
             w.isReleasedWhenClosed = false
             w.contentMinSize = NSSize(width: 720, height: 520)
-            w.contentViewController = NSHostingController(rootView: SettingsView(preferences: preferences, stats: stats))
+            w.contentViewController = NSHostingController(rootView: SettingsView(
+                preferences: preferences, stats: stats, showExamples: { [weak self] in self?.showExamples() }))
             w.setContentSize(NSSize(width: 760, height: 640))
             w.toolbarStyle = .unified
             w.delegate = self
@@ -79,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        updateSampling()
         stats.refresh()
     }
 
@@ -87,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window?.contentViewController = nil
         window = nil
         NSApp.setActivationPolicy(.accessory)
+        updateSampling()
     }
 
     private func makeMenu() -> NSMenu {

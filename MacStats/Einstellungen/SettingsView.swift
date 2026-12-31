@@ -4,6 +4,7 @@ import ServiceManagement
 struct SettingsView: View {
     @Bindable var preferences: Preferences
     let stats: StatsStore
+    var showExamples: () -> Void = {}
     @State var page: Page? = .notch
 
     enum Page: String, CaseIterable, Identifiable {
@@ -52,7 +53,7 @@ struct SettingsView: View {
                 switch page ?? .notch {
                 case .notch: LayoutPage(preferences: preferences, stats: stats)
                 case .look: LookPage(preferences: preferences, stats: stats)
-                case .general: GeneralPage(preferences: preferences)
+                case .general: GeneralPage(preferences: preferences, showExamples: showExamples)
                 }
             }
             .navigationTitle((page ?? .notch).title)
@@ -145,6 +146,7 @@ private struct IconSetButton: View {
 
 struct GeneralPage: View {
     @Bindable var preferences: Preferences
+    let showExamples: () -> Void
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -158,18 +160,53 @@ struct GeneralPage: View {
                     Text("Alle 2 Sekunden").tag(2.0)
                     Text("Alle 5 Sekunden").tag(5.0)
                 }
+            } footer: {
+                Text("Im Stromsparmodus misst MacStats höchstens alle 5 Sekunden.")
             }
-            Section {
-                Picker("Details aufklappen", selection: $preferences.settings.openOnHover) {
+            Section("Details") {
+                Picker("Aufklappen", selection: $preferences.settings.openOnHover) {
                     Text("Per Klick").tag(false)
                     Text("Beim Darüberfahren").tag(true)
                 }
+                Toggle(isOn: $preferences.settings.showTopApps) {
+                    Text("Größte Verbraucher")
+                    Text("Zeigt aufgeklappt, welche Apps gerade am meisten Prozessor und Speicher brauchen.")
+                }
+            }
+            Section {
+                Toggle(isOn: $preferences.settings.powerMoments) {
+                    Text("Beim Laden")
+                    Text("Zeigt kurz den Ladestand, wenn du das Netzteil ein- oder aussteckst.")
+                }
+                Toggle(isOn: $preferences.settings.alertMoments) {
+                    Text("Wenn es eng wird")
+                    Text("Bei schwacher Batterie, knappem Speicher, großer Hitze oder fast voller Festplatte.")
+                }
+            } header: {
+                HStack {
+                    Text("Notchi meldet sich")
+                    Spacer()
+                    Button("Zeig mal", action: showExamples).buttonStyle(.link).font(.callout)
+                }
+            }
+            Section("Platz machen") {
                 Toggle(isOn: $preferences.settings.yieldToMenuBar) {
                     Text("Menüleiste freigeben")
                     Text("Die Anzeige zieht sich ein, solange der Mauszeiger in der Menüleiste ist. Praktisch bei Apps mit vielen Menüs.")
                 }
+                Toggle("Im Vollbild ausblenden", isOn: $preferences.settings.hideInFullScreen)
             }
             Section {
+                HStack(spacing: 12) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("MacStats \(version)").font(.headline)
+                        Text("Open Source unter der MIT-Lizenz").font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Link("Projektseite", destination: URL(string: "https://github.com/Dev-Doni/MacStats")!)
+                    Link("Neue Versionen", destination: URL(string: "https://github.com/Dev-Doni/MacStats/releases")!)
+                }
                 HStack {
                     Spacer()
                     Button("MacStats beenden") { NSApp.terminate(nil) }
@@ -178,6 +215,8 @@ struct GeneralPage: View {
         }
         .formStyle(.grouped)
     }
+
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
     private func setLogin(_ on: Bool) {
         do {

@@ -1,12 +1,11 @@
 import Foundation
 import IOKit
-import IOKit.ps
 
 /// Liest die Messwerte direkt aus dem System. Nur auf einer Queue verwenden.
 final class SystemSampler: @unchecked Sendable {
     private var lastTicks: [(busy: UInt64, total: UInt64)] = []
     private var lastNetwork: (rx: UInt64, tx: UInt64, time: TimeInterval)?
-    private var diskCache: (reading: Reading, time: TimeInterval)?
+    private var recent: [Metric: (reading: Reading, time: TimeInterval)] = [:]
     private lazy var fanCount = Int(MSFanCount())
     private lazy var fanMax = (0..<fanCount).map { MSFanMaxSpeed(Int32($0)) }.max() ?? 0
     private let performanceCores = SystemSampler.sysctl("hw.perflevel0.logicalcpu", Int32.self).map(Int.init) ?? 0
@@ -14,21 +13,42 @@ final class SystemSampler: @unchecked Sendable {
     private let totalMemory = Double(ProcessInfo.processInfo.physicalMemory)
 
     func sample(_ metrics: Set<Metric>) -> [Metric: Reading] {
+        let now = ProcessInfo.processInfo.systemUptime
         var result: [Metric: Reading] = [:]
         for metric in metrics {
-            result[metric] = switch metric {
-            case .cpu: cpu()
-            case .gpu: gpu()
-            case .ram: ram()
-            case .pressure: pressure()
-            case .temperature: temperature()
-            case .fan: fan()
-            case .network: network()
-            case .disk: disk()
-            case .battery: battery()
+            if let old = recent[metric], now - old.time < Self.lifetime(metric) {
+                result[metric] = old.reading
+            } else {
+                let reading = measure(metric)
+                recent[metric] = (reading, now)
+                result[metric] = reading
             }
         }
         return result
+    }
+
+    /// So lange gilt eine Messung, bevor neu gemessen wird.
+    private static func lifetime(_ metric: Metric) -> TimeInterval {
+        switch metric {
+        case .cpu, .network: 0.4    // Rechnen mit dem Abstand zur letzten Messung. Ist er zu klein, springt die Anzeige auf 0.
+        case .temperature: 4        // Fragt jeden Sensor einzeln und ist damit mit Abstand die teuerste Messung.
+        case .disk: 30
+        default: 0
+        }
+    }
+
+    private func measure(_ metric: Metric) -> Reading {
+        switch metric {
+        case .cpu: cpu()
+        case .gpu: gpu()
+        case .ram: ram()
+        case .pressure: pressure()
+        case .temperature: temperature()
+        case .fan: fan()
+        case .network: network()
+        case .disk: disk()
+        case .battery: battery()
+        }
     }
 
     // MARK: Einzelne Werte
@@ -182,8 +202,6 @@ final class SystemSampler: @unchecked Sendable {
     }
 
     private func disk() -> Reading {
-        let now = ProcessInfo.processInfo.systemUptime
-        if let diskCache, now - diskCache.time < 30 { return diskCache.reading }
         let url = URL(fileURLWithPath: "/System/Volumes/Data")
         guard let values = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]),
               let total = values.volumeTotalCapacity, total > 0,
@@ -192,31 +210,20 @@ final class SystemSampler: @unchecked Sendable {
         var reading = Reading.percentage(used / Double(total), detail: "\(Int(Double(free) / 1e9)) GB frei",
                                          busy: 0.88, stressed: 0.95, asleep: 0)
         reading.gigabytes = "\(Int(used / 1e9))"
-        diskCache = (reading, now)
         return reading
     }
 
     private func battery() -> Reading {
-        guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-              let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else { return .missing }
-        for source in list {
-            guard let d = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue() as? [String: Any],
-                  d[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
-                  let current = d[kIOPSCurrentCapacityKey] as? Int, let maximum = d[kIOPSMaxCapacityKey] as? Int, maximum > 0
-            else { continue }
-            let share = Double(current) / Double(maximum)
-            let charging = d[kIOPSIsChargingKey] as? Bool ?? false
-            let plugged = d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
-            let minutes = d[charging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int ?? -1
-            let time = minutes > 0 ? String(format: "%d:%02d Std.", minutes / 60, minutes % 60) : nil
-            let detail = charging ? (time.map { "Voll in \($0)" } ?? "Lädt")
-                : plugged ? "Am Netzteil" : (time.map { "Noch \($0)" } ?? "Batteriebetrieb")
-            return Reading(fraction: share, text: "\(Self.percent(share))", unit: "%", detail: detail,
-                           mood: plugged ? .happy : share < 0.1 ? .stressed : share < 0.2 ? .busy : .happy)
+        guard let power = PowerState.current() else {
+            var r = Reading.missing
+            r.detail = "Keine Batterie gefunden"
+            return r
         }
-        var r = Reading.missing
-        r.detail = "Keine Batterie gefunden"
-        return r
+        let time = power.minutes.map { String(format: "%d:%02d Std.", $0 / 60, $0 % 60) }
+        let detail = power.charging ? (time.map { "Voll in \($0)" } ?? "Lädt")
+            : power.plugged ? "Am Netzteil" : (time.map { "Noch \($0)" } ?? "Batteriebetrieb")
+        return Reading(fraction: power.share, text: "\(Self.percent(power.share))", unit: "%", detail: detail,
+                       mood: power.plugged ? .happy : power.share < 0.1 ? .stressed : power.share < 0.2 ? .busy : .happy)
     }
 
     // MARK: Hilfen
@@ -225,6 +232,9 @@ final class SystemSampler: @unchecked Sendable {
     static func percent(_ v: Double) -> Int { Int((min(max(v, 0), 1) * 100).rounded()) }
     static func gigabytes(_ bytes: Double) -> String {
         (bytes / 1_073_741_824).formatted(.number.precision(.fractionLength(1)).locale(german))
+    }
+    static func size(_ bytes: Double) -> String {
+        bytes < 1_073_741_824 ? "\(Int(bytes / 1_048_576)) MB" : gigabytes(bytes) + " GB"
     }
     static func rate(_ bytes: Double) -> String {
         if bytes < 1_000_000 { return "\(Int(bytes / 1000)) KB" }

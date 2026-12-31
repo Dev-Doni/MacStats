@@ -7,6 +7,7 @@ MainActor.assumeIsolated {
         Snapshots.render(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
         exit(0)
     }
+    if CommandLine.arguments.contains("--selbsttest") { exit(SelfTest.run()) }
     #endif
     let delegate = AppDelegate()
     app.delegate = delegate

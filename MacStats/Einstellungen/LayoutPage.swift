@@ -131,7 +131,7 @@ private struct MetricOptionsSection: View {
                 Spacer()
                 Button("Symbol ändern …") { choosingIcon = true }
                     .popover(isPresented: $choosingIcon, arrowEdge: .bottom) {
-                        IconPicker(selection: preferences.binding(metric, \.icon), metric: metric)
+                        IconPicker(selection: preferences.binding(metric, \.icon), metric: metric, forgetImage: preferences.forgetImage)
                     }
             }
             Picker("Position", selection: Binding { preferences.side(of: metric) } set: { side in
@@ -171,6 +171,7 @@ private struct MetricOptionsSection: View {
 struct IconPicker: View {
     @Binding var selection: IconChoice
     let metric: Metric
+    var forgetImage: (String) -> Void = { _ in }
     private var tint: Color { metric.tint }
     @State private var emoji = ""
     @State private var importing = false
@@ -196,9 +197,10 @@ struct IconPicker: View {
                             .labelsHidden()
                             .frame(width: 130)
                             .onChange(of: emoji) { _, new in
-                                guard let last = new.last else { return }
-                                if new.count > 1 { emoji = String(last) }
-                                selection = .emoji(String(last))
+                                // Buchstaben und Ziffern sind keine Symbole.
+                                let kept = new.last(where: \.isEmoji).map(String.init) ?? ""
+                                if kept != new { emoji = kept }
+                                if !kept.isEmpty { selection = .emoji(kept) }
                             }
                         Button("Bild auswählen …", systemImage: "photo") { importing = true }
                     }
@@ -246,6 +248,15 @@ struct IconPicker: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(label(choice))
                 .help(label(choice))
+                .contextMenu {
+                    if case .image(let name) = choice {
+                        Button("In den Papierkorb legen", systemImage: "trash") {
+                            forgetImage(name)
+                            CustomIcons.remove(name)
+                            images = CustomIcons.all
+                        }
+                    }
+                }
             }
         }
     }
@@ -253,10 +264,17 @@ struct IconPicker: View {
     private func label(_ choice: IconChoice) -> String {
         switch choice {
         case .figure(let f): f.name
-        case .symbol(let s): s
+        case .symbol(let s): IconSet.symbolNames.first { $0.key == s }?.value ?? "Symbol"
         case .emoji(let e): e
         case .image: "Eigenes Bild"
         }
+    }
+}
+
+extension Character {
+    var isEmoji: Bool {
+        guard let first = unicodeScalars.first else { return false }
+        return first.properties.isEmojiPresentation || (first.properties.isEmoji && unicodeScalars.count > 1)
     }
 }
 

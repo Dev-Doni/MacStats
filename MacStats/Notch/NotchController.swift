@@ -24,6 +24,9 @@ final class NotchController {
     private var shrink: DispatchWorkItem?
     private var closing: DispatchWorkItem?
     private var opening: DispatchWorkItem?
+    private var fading: DispatchWorkItem?
+    /// Meldet, ob man die Notch gerade sehen kann. Falls nicht, muss auch niemand messen.
+    var visibilityChanged: () -> Void = {}
 
     init(stats: StatsStore, preferences: Preferences, openSettings: @escaping () -> Void) {
         self.stats = stats
@@ -34,6 +37,9 @@ final class NotchController {
         }
     }
 
+    /// Falsch bei zugeklapptem Mac, gesperrtem oder schlafendem Bildschirm und wenn etwas die Notch ganz verdeckt.
+    var isVisible: Bool { panel?.isVisible == true && panel?.occlusionState.contains(.visible) == true }
+
     static var notchScreen: NSScreen? {
         NSScreen.screens.first { $0.safeAreaInsets.top > 0 && $0.auxiliaryTopLeftArea != nil }
     }
@@ -42,20 +48,29 @@ final class NotchController {
     func attach() {
         guard let screen = Self.notchScreen, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea else {
             panel?.orderOut(nil)
+            visibilityChanged()
             return
         }
         model.notch = CGSize(width: r.minX - l.maxX, height: screen.safeAreaInsets.top)
         let panel = panel ?? makePanel()
         self.panel = panel
         layout()
+        applyFullScreenRule()
         panel.orderFrontRegardless()
         installMonitors()
+        visibilityChanged()
+    }
+
+    /// Ohne „fullScreenAuxiliary“ lässt macOS das Fenster bei Vollbild-Apps von selbst weg.
+    private func applyFullScreenRule() {
+        let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle,
+                                                     preferences.settings.hideInFullScreen ? .fullScreenNone : .fullScreenAuxiliary]
+        if panel?.collectionBehavior != behavior { panel?.collectionBehavior = behavior }
     }
 
     private func makePanel() -> NotchPanel {
         let panel = NotchPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
@@ -70,6 +85,9 @@ final class NotchController {
             hover: { [weak self] in self?.hoverChanged($0) }))
         view.sizingOptions = []
         panel.contentView = view
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.visibilityChanged() }
+        }
         observe()
         return panel
     }
@@ -77,9 +95,17 @@ final class NotchController {
     /// Passt das Fenster an, sobald sich Inhalt oder Zustand ändern.
     private func observe() {
         withObservationTracking {
-            _ = (model.leftContent, model.rightContent, model.panelHeight, model.expanded, preferences.settings)
+            _ = (model.leftContent, model.rightContent, model.momentLeft, model.momentRight, model.moment, model.panelHeight, model.expanded, preferences.settings)
         } onChange: { [weak self] in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.layout(); self?.installMonitors(); self?.observe() } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.layout()
+                    self.installMonitors()
+                    self.applyFullScreenRule()
+                    self.observe()
+                }
+            }
         }
     }
 
@@ -91,6 +117,10 @@ final class NotchController {
             // Platz für den Schatten mitnehmen.
             size.width = max(size.width + 80, NotchModel.expandedWidth) + 100
             size.height = model.notch.height + max(model.panelHeight, 420) + 50
+        } else if model.moment != nil {
+            // Platz für den Schwung der Bewegung und den Schimmer.
+            size.width = model.notch.width + 2 * max(widest, model.momentLeft, model.momentRight, 170) + 60
+            size.height += NotchModel.momentDrop + 24
         }
         let center = l.maxX + model.notch.width / 2
         let frame = NSRect(x: center - size.width / 2, y: screen.frame.maxY - size.height, width: size.width, height: size.height)
@@ -106,10 +136,23 @@ final class NotchController {
         }
     }
 
+    /// Zeigt eine kurze Meldung, wenn gerade nichts anderes los ist.
+    func present(_ moment: Moment) {
+        guard isVisible, !model.expanded, !model.retracted else { return }
+        fading?.cancel()
+        model.moment = moment
+        layout()
+        let work = DispatchWorkItem { [weak self] in self?.model.moment = nil }
+        fading = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + moment.duration, execute: work)
+        AccessibilityNotification.Announcement("\(moment.title), \(moment.value)").post()
+    }
+
     func setExpanded(_ on: Bool) {
         closing?.cancel()
         opening?.cancel()
         guard on != model.expanded else { return }
+        if on { fading?.cancel(); model.moment = nil }
         if on { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
         model.expanded = on
         if on { layout(); stats.refresh() }
@@ -142,10 +185,20 @@ final class NotchController {
             }
         }
         func after(_ t: Double, _ f: @escaping @MainActor () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + t) { MainActor.assumeIsolated(f) } }
-        after(2) { report("Start"); click(16) }
-        after(3) { report("Nach Klick"); click(16) }
-        after(4.5) { report("Nach zweitem Klick"); self.model.retracted = true }
-        after(5.5) { report("Eingezogen"); exit(0) }
+        var closed = NSRect.zero, failures = 0
+        func check(_ name: String, _ ok: Bool) { if !ok { failures += 1 }; print(ok ? "✓" : "✗", name) }
+        after(1.5) { report("Start"); closed = self.panel?.frame ?? .zero; check("Notch ist sichtbar", self.isVisible)
+            self.present(Moment(kind: .plugged, value: "67 %", level: 0.67, charging: true)) }
+        after(2.3) { report("Meldung"); check("Meldung vergrößert das Fenster", (self.panel?.frame.width ?? 0) > closed.width && self.model.momentLeft > 40) ; click(16) }
+        after(3.6) { report("Nach Klick"); check("Klick klappt auf und beendet die Meldung", self.model.expanded && self.model.moment == nil)
+            self.present(Moment(kind: .heat, value: "97°", level: 0.9)); check("Aufgeklappt stört keine Meldung", self.model.moment == nil)
+            check("Verbraucher sind da", self.stats.apps?.memory.isEmpty == false && self.stats.apps?.cpu != nil); click(16) }
+        after(5) { report("Nach zweitem Klick"); check("Klick klappt wieder zu", !self.model.expanded && self.panel?.frame == closed)
+            self.model.retracted = true }
+        after(5.6) { report("Eingezogen"); self.model.retracted = false; self.panel?.orderOut(nil) }
+        after(6.2) { check("Unsichtbar wird nicht gemessen", !self.isVisible && !self.stats.running); self.attach() }
+        after(6.8) { check("Danach geht es weiter", self.isVisible && self.stats.running)
+            print(failures == 0 ? "Alles in Ordnung" : "\(failures) Fehler"); exit(failures == 0 ? 0 : 1) }
     }
     #endif
 

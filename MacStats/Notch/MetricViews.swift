@@ -13,7 +13,9 @@ struct MetricBadge: View {
         let warning = settings.warningColors ? reading.mood.warning : nil
         HStack(spacing: 5) {
             if settings.showIcons {
-                IconView(choice: options.icon, size: settings.iconSize, mood: reading.mood, level: reading.fraction,
+                IconView(choice: options.icon, size: settings.iconSize, mood: reading.mood,
+                         // Winzige Unterschiede sieht man in der Größe nicht, sie würden aber jedes Mal neu zeichnen.
+                         level: (reading.fraction * 25).rounded() / 25,
                          blink: stats.blink, tint: warning ?? metric.tint)
             }
             if metric == .network {
@@ -147,6 +149,7 @@ struct MetricCard: View {
     let metric: Metric
     let stats: StatsStore
     let preferences: Preferences
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let reading = stats[metric]
@@ -154,7 +157,7 @@ struct MetricCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 IconView(choice: preferences.options(metric).icon, size: 28, mood: reading.mood, level: reading.fraction,
-                         blink: stats.blink, tint: color)
+                         blink: stats.blink, tint: color, spinning: metric == .fan && reading.fraction > 0 && !reduceMotion)
                 Text(metric.name).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
                 Spacer(minLength: 4)
                 HStack(alignment: .firstTextBaseline, spacing: 1) {

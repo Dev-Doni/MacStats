@@ -13,6 +13,17 @@ enum Figure: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Zeichnet sich je nach Messwert anders, z. B. mit Zeiger oder Füllstand.
+    var showsLevel: Bool {
+        switch self {
+        case .squish, .flower, .battery, .ramSlots, .gauge, .thermometer, .hotChip, .caseFan, .propeller, .deskFan,
+             .stack, .batteryUpright: true
+        default: false
+        }
+    }
+
+    var hasBlades: Bool { [.caseFan, .propeller, .deskFan, .flower].contains(self) }
+
     static let gadgets: [Figure] = [.chip, .screen, .stick, .squish, .flame, .flower, .planet, .drive]
     static let animals: [Figure] = [.cat, .fox, .bunny, .bear, .panda, .frog, .chick, .penguin, .ghost]
 
@@ -109,18 +120,27 @@ enum Figure: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-struct FigureView: View {
+struct FigureView: View, Animatable {
     var figure: Figure
     var mood: Mood = .happy
     var level: Double = 0.6
     var blink = false
+    /// Blickrichtung, je Achse von −1 bis 1.
+    var look: CGVector = .zero
+    /// Drehung der Lüfterblätter in Grad.
+    var turn: Double = 0
+
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, Double> {
+        get { .init(.init(look.dx, look.dy), level) }
+        set { look = CGVector(dx: newValue.first.first, dy: newValue.first.second); level = newValue.second }
+    }
 
     var body: some View {
         Canvas { context, size in
             let scale = min(size.width, size.height) / 24
             context.translateBy(x: (size.width - 24 * scale) / 2, y: (size.height - 24 * scale) / 2)
             context.scaleBy(x: scale, y: scale)
-            FigurePainter(c: context, mood: mood, level: level, blink: blink).draw(figure)
+            FigurePainter(c: context, mood: mood, level: level, blink: blink, look: look, turn: turn).draw(figure)
         }
         .accessibilityLabel(figure.name)
     }
@@ -135,6 +155,8 @@ struct FigurePainter {
     let mood: Mood
     let level: Double
     let blink: Bool
+    var look: CGVector = .zero
+    var turn: Double = 0
 
     static let ink = rgb(0x33232B)
 
@@ -196,8 +218,9 @@ struct FigurePainter {
                     $0.addQuadCurve(to: CGPoint(x: eye + 1.35, y: y - 0.1), control: CGPoint(x: eye, y: y + 1.6))
                 }
             } else {
-                c.fill(oval(eye, y, 1.4, 1.6), with: .color(ink))
-                fill(oval(eye + 0.45, y - 0.6, 0.52, 0.52), 0xFFFFFF)
+                let ex = eye + look.dx * 1.1, ey = y + look.dy * 0.9
+                c.fill(oval(ex, ey, 1.4, 1.6), with: .color(ink))
+                fill(oval(ex + 0.45 + look.dx * 0.2, ey - 0.6 + look.dy * 0.3, 0.52, 0.52), 0xFFFFFF)
             }
         }
         if mouth {
@@ -286,7 +309,7 @@ struct FigurePainter {
         case .flower:
             for i in 0..<6 {
                 let petal = box(8.4, 0.8, 7.2, 11, 3.6)
-                fill(turned(petal, Double(i) * 60 + 30 * min(level, 1), around: CGPoint(x: 12, y: 12)), i % 2 == 0 ? 0xA5E8FF : 0x7BD3FA)
+                fill(turned(petal, Double(i) * 60 + 30 * min(level, 1) + turn, around: CGPoint(x: 12, y: 12)), i % 2 == 0 ? 0xA5E8FF : 0x7BD3FA)
             }
             fill(oval(12, 12, 7, 7), 0xFFF0A8, 0xFFD45E)
             face(12, 11.2, spread: 3, sweat: CGPoint(x: 19.8, y: 5.4))
@@ -354,7 +377,7 @@ struct FigurePainter {
             let patch = turned(oval(7.7, 12.8, 2.9, 3.4), 24, around: CGPoint(x: 7.7, y: 12.8))
             for path in [patch, mirrored(patch)] { fill(path, 0x4B4855) }
             // Helle Augen auf den dunklen Flecken, dunkler Mund auf Weiß.
-            FigurePainter(c: c, mood: mood, level: level, blink: blink).pandaFace()
+            pandaFace()
 
         case .fox:
             let e = ear(CGPoint(x: 2.6, y: 12), CGPoint(x: 2.4, y: -0.6), CGPoint(x: 11.2, y: 6.4), round: 1.3)
@@ -426,7 +449,7 @@ struct FigurePainter {
                 }
             } else {
                 fill(oval(x, 12.4, 1.45, 1.6), 0xFFFFFF)
-                c.fill(oval(x + 0.1, 12.6, 0.85, 1.0), with: .color(Self.ink))
+                c.fill(oval(x + 0.1 + look.dx * 0.5, 12.6 + look.dy * 0.5, 0.85, 1.0), with: .color(Self.ink))
             }
         }
         for x in [4.4, 19.6] { fill(oval(x, 16.6, 1.4, 1), 0xFF8FA3, opacity: 0.65) }

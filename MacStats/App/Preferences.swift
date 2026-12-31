@@ -33,6 +33,54 @@ struct Settings: Codable, Equatable {
     var interval = 2.0
     var openOnHover = false
     var yieldToMenuBar = false
+    var hideInFullScreen = false
+    var powerMoments = true
+    var alertMoments = true
+    var showTopApps = true
+}
+
+// Einstellungen überleben jedes Update: Was fehlt oder unbekannt ist, bekommt den Standardwert, der Rest bleibt.
+extension Settings {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, into value: inout T) {
+            if let stored = try? c.decode(T.self, forKey: key) { value = stored }
+        }
+        func metrics(_ key: CodingKeys, into value: inout [Metric]) {
+            if let stored = try? c.decode([String].self, forKey: key) { value = stored.compactMap(Metric.init(rawValue:)) }
+        }
+        self.init()
+        metrics(.left, into: &left)
+        metrics(.right, into: &right)
+        if let stored = try? c.decode([String: Lenient<MetricOptions>].self, forKey: .options) { options = stored.compactMapValues(\.value) }
+        read(.showIcons, into: &showIcons)
+        read(.symmetric, into: &symmetric)
+        read(.warningColors, into: &warningColors)
+        read(.cornerRadius, into: &cornerRadius)
+        read(.iconSize, into: &iconSize)
+        read(.interval, into: &interval)
+        read(.openOnHover, into: &openOnHover)
+        read(.yieldToMenuBar, into: &yieldToMenuBar)
+        read(.hideInFullScreen, into: &hideInFullScreen)
+        read(.powerMoments, into: &powerMoments)
+        read(.alertMoments, into: &alertMoments)
+        read(.showTopApps, into: &showTopApps)
+    }
+}
+
+extension MetricOptions {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(icon: try c.decode(IconChoice.self, forKey: .icon))
+        if let stored = try? c.decode(DisplayStyle.self, forKey: .style) { style = stored }
+        if let stored = try? c.decode(Bool.self, forKey: .gigabytes) { gigabytes = stored }
+    }
+}
+
+/// Ein Eintrag, der unlesbar sein darf, ohne die anderen mitzureißen.
+private struct Lenient<Value: Decodable>: Decodable {
+    let value: Value?
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
 
 @MainActor @Observable
@@ -116,6 +164,13 @@ final class Preferences {
         }
         settings.left = shifted(settings.left)
         settings.right = shifted(settings.right)
+    }
+
+    /// Setzt alle Werte mit diesem eigenen Bild auf ihr Standardsymbol zurück.
+    func forgetImage(_ name: String) {
+        for metric in Metric.allCases where options(metric).icon == .image(name) {
+            settings.options[metric.rawValue]?.icon = .figure(.standard(for: metric))
+        }
     }
 
     func applyIconSet(_ set: IconSet) {
