@@ -1,0 +1,58 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		A10000000000000000000001 /* MacStats.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacStats.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000002 /* Exceptions */ = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, ); target = A10000000000000000000006 /* MacStats */; };
+		A10000000000000000000003 /* MacStats */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A10000000000000000000002 /* Exceptions */, ); path = MacStats; sourceTree = "<group>"; };
+		A10000000000000000000004 = {isa = PBXGroup; children = (A10000000000000000000003 /* MacStats */, A10000000000000000000005 /* Products */, ); sourceTree = "<group>"; };
+		A10000000000000000000005 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000001 /* MacStats.app */, ); name = Products; sourceTree = "<group>"; };
+		A10000000000000000000006 /* MacStats */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000010 /* Target */;
+			buildPhases = (A10000000000000000000007 /* Sources */, A10000000000000000000008 /* Frameworks */, A10000000000000000000009 /* Resources */, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (A10000000000000000000003 /* MacStats */, );
+			name = MacStats;
+			productName = MacStats;
+			productReference = A10000000000000000000001 /* MacStats.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000007 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000008 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000009 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000011 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700; };
+			buildConfigurationList = A10000000000000000000012 /* Project */;
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (de, Base, );
+			mainGroup = A10000000000000000000004;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (A10000000000000000000006 /* MacStats */, );
+		};
+		A10000000000000000000013 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+			ONLY_ACTIVE_ARCH = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; GCC_OPTIMIZATION_LEVEL = 0; ENABLE_TESTABILITY = YES; DEBUG_INFORMATION_FORMAT = dwarf; SDKROOT = macosx; ARCHS = arm64; ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; MACOSX_DEPLOYMENT_TARGET = 26.0;
+		}; name = Debug; };
+		A10000000000000000000014 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+			ONLY_ACTIVE_ARCH = YES; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; GCC_GENERATE_DEBUGGING_SYMBOLS = NO; SDKROOT = macosx; ARCHS = arm64; ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; MACOSX_DEPLOYMENT_TARGET = 26.0;
+		}; name = Release; };
+		A10000000000000000000015 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_IDENTITY = "-"; CODE_SIGN_STYLE = Manual; COMBINE_HIDPI_IMAGES = YES; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MacStats/Info.plist; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = de.dovid.MacStats; PRODUCT_NAME = MacStats; SWIFT_OBJC_BRIDGING_HEADER = "MacStats/Bridge/MacStats-Bridging-Header.h"; SWIFT_VERSION = 5.0; OTHER_LDFLAGS = ("-framework", IOKit, "-framework", CoreFoundation, );
+		}; name = Debug; };
+		A10000000000000000000016 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_IDENTITY = "-"; CODE_SIGN_STYLE = Manual; COMBINE_HIDPI_IMAGES = YES; CURRENT_PROJECT_VERSION = 1; ENABLE_HARDENED_RUNTIME = YES; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MacStats/Info.plist; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = de.dovid.MacStats; PRODUCT_NAME = MacStats; SWIFT_OBJC_BRIDGING_HEADER = "MacStats/Bridge/MacStats-Bridging-Header.h"; SWIFT_VERSION = 5.0; OTHER_LDFLAGS = ("-framework", IOKit, "-framework", CoreFoundation, );
+		}; name = Release; };
+		A10000000000000000000012 /* Project */ = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000013 /* Debug */, A10000000000000000000014 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A10000000000000000000010 /* Target */ = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000015 /* Debug */, A10000000000000000000016 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = A10000000000000000000011 /* Project object */;
+}
