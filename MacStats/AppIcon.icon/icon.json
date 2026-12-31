@@ -1,0 +1,10 @@
+{
+  "fill" : { "linear-gradient" : [ "srgb:0.55000,0.70000,1.00000,1.00000", "srgb:0.62000,0.42000,0.96000,1.00000" ] },
+  "groups" : [
+    { "layers" : [ { "image-name" : "gesicht.svg", "name" : "gesicht", "glass" : false } ],
+      "shadow" : { "kind" : "none", "opacity" : 0.5 }, "translucency" : { "enabled" : false, "value" : 0.5 } },
+    { "layers" : [ { "image-name" : "notch.svg", "name" : "notch" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 }, "translucency" : { "enabled" : false, "value" : 0.5 } }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}
